@@ -8,25 +8,32 @@
     * { box-sizing: border-box; font-family: Arial, sans-serif; }
     body { margin: 0; background: #0f172a; color: #f8fafc; padding: 24px; }
     .box { max-width: 380px; margin: 80px auto; background: #1e293b; padding: 24px; border-radius: 10px; }
-    .panel { max-width: 1150px; margin: 0 auto; background: #1e293b; padding: 24px; border-radius: 10px; display: none; }
+    .panel { max-width: 1180px; margin: 0 auto; background: #1e293b; padding: 24px; border-radius: 10px; display: none; }
     h1, h2 { margin-top: 0; }
     input, select, button { padding: 8px 10px; border-radius: 6px; border: 1px solid #475569; font-size: 14px; }
     input, select { background: #0f172a; color: #f8fafc; }
     button { cursor: pointer; background: #f59e0b; color: #0f172a; font-weight: bold; border: none; }
-    button:hover { opacity: 0.92; }
+    button:hover:not(:disabled) { opacity: 0.92; }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
     .btn-gray { background: #334155; color: #f8fafc; }
     .btn-green { background: #16a34a; color: #fff; }
     .btn-red { background: #dc2626; color: #fff; }
     .top-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; }
-    .filters { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 16px; }
+    .stat-card { background: #0f172a; border: 1px solid #334155; border-radius: 8px; padding: 12px; }
+    .stat-label { font-size: 12px; color: #94a3b8; }
+    .stat-val { font-size: 20px; font-weight: bold; margin-top: 4px; }
+    .filters { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; align-items: center; }
     .msg { margin-bottom: 14px; padding: 10px 12px; border-radius: 6px; display: none; font-size: 14px; }
     .msg.ok { display: block; background: #14532d; color: #dcfce7; }
     .msg.err { display: block; background: #7f1d1d; color: #fee2e2; }
     .table-wrap { overflow-x: auto; }
-    table { width: 100%; border-collapse: collapse; min-width: 880px; }
+    table { width: 100%; border-collapse: collapse; min-width: 920px; }
     th, td { border-bottom: 1px solid #334155; padding: 8px; text-align: left; font-size: 13px; }
     th { background: #0f172a; }
     .actions { display: flex; gap: 6px; }
+    .phone-link { color: #f59e0b; text-decoration: none; font-size: 12px; margin-left: 4px; }
+    .phone-link:hover { text-decoration: underline; }
     .muted { color: #94a3b8; font-size: 13px; }
   </style>
 </head>
@@ -52,9 +59,30 @@
       </div>
     </div>
 
+    <div class="stats">
+      <div class="stat-card">
+        <div class="stat-label">Нийт захиалга</div>
+        <div id="statTotal" class="stat-val">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Баталгаажсан</div>
+        <div id="statConfirmed" class="stat-val" style="color:#4ade80;">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Дууссан</div>
+        <div id="statDone" class="stat-val" style="color:#f59e0b;">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Цуцалсан</div>
+        <div id="statCancelled" class="stat-val" style="color:#f87171;">0</div>
+      </div>
+    </div>
+
     <div class="filters">
       <input id="searchInput" type="text" placeholder="Нэр эсвэл утсаар хайх..." />
       <input id="dateInput" type="date" />
+      <button id="todayBtn" type="button" class="btn-gray">Өнөөдөр</button>
+      <button id="clearDateBtn" type="button" class="btn-gray">Бүх өдөр</button>
       <select id="statusInput">
         <option value="">Бүх төлөв</option>
         <option value="Баталгаажсан">Баталгаажсан</option>
@@ -85,7 +113,7 @@
   </div>
 
   <script>
-    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzRUYLU5YmvEiyndn7L52Uu908yGnU0ZR1v2S3zWS0jXAnIYUqtx9US6goQ4cJ_KQsq/exec";
+    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwYpvV_HeG8lTwtYUegSyfmmijqNwc08t4EJOETUJFtTh8r8WK2IU2YKfozoCZhWS4/exec";
     const SERVICES = ["Үс засалт", "Үс + сахал", "Сахал засалт"];
     const STATUSES = ["Баталгаажсан", "Дууссан", "Цуцалсан"];
     const TIMES = ["09:00", "10:00", "11:00", "12:00", "13:00", "14:00", "15:00", "16:00", "17:00", "18:00"];
@@ -104,6 +132,14 @@
     const searchInput = document.getElementById("searchInput");
     const dateInput = document.getElementById("dateInput");
     const statusInput = document.getElementById("statusInput");
+
+    function getTodayStr() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, "0");
+      const d = String(now.getDate()).padStart(2, "0");
+      return `${y}-${m}-${d}`;
+    }
 
     passInput.addEventListener("keydown", (e) => {
       if (e.key === "Enter") loginBtn.click();
@@ -127,6 +163,7 @@
         bookings = res.bookings || [];
         loginBox.style.display = "none";
         panelBox.style.display = "block";
+        renderStats();
         renderRows();
       } catch (err) {
         loginMsg.textContent = "Сервертэй холбогдож чадсангүй.";
@@ -146,9 +183,24 @@
     };
 
     document.getElementById("refreshBtn").onclick = () => loadList(true);
+    document.getElementById("todayBtn").onclick = () => {
+      dateInput.value = getTodayStr();
+      renderRows();
+    };
+    document.getElementById("clearDateBtn").onclick = () => {
+      dateInput.value = "";
+      renderRows();
+    };
     searchInput.oninput = renderRows;
     dateInput.onchange = renderRows;
     statusInput.onchange = renderRows;
+
+    function renderStats() {
+      document.getElementById("statTotal").textContent = bookings.length;
+      document.getElementById("statConfirmed").textContent = bookings.filter(b => b.status === "Баталгаажсан").length;
+      document.getElementById("statDone").textContent = bookings.filter(b => b.status === "Дууссан").length;
+      document.getElementById("statCancelled").textContent = bookings.filter(b => b.status === "Цуцалсан").length;
+    }
 
     async function loadList(showOk) {
       const res = await sendPost({ action: "list", pass: adminPass });
@@ -157,6 +209,7 @@
         return;
       }
       bookings = res.bookings || [];
+      renderStats();
       renderRows();
       if (showOk) showMsg("Жагсаалт шинэчлэгдлээ.", false);
     }
@@ -182,10 +235,15 @@
         return;
       }
 
-      tbody.innerHTML = list.map(b => `
-        <tr data-row="${b.rowNumber}">
+      tbody.innerHTML = list.map((b, idx) => `
+        <tr data-key="${idx}" data-id="${esc(b.id)}" data-row="${b.rowNumber}">
           <td><input type="text" class="f-name" value="${esc(b.name)}" style="width:130px;" /></td>
-          <td><input type="text" class="f-phone" value="${esc(b.phone)}" style="width:105px;" /></td>
+          <td>
+            <div style="display:flex; align-items:center;">
+              <input type="text" class="f-phone" value="${esc(b.phone)}" style="width:95px;" />
+              <a class="phone-link" href="tel:${esc(b.phone)}" title="Залгах">📞</a>
+            </div>
+          </td>
           <td>
             <select class="f-service">
               ${SERVICES.map(s => `<option value="${s}" ${s === b.service ? "selected" : ""}>${s}</option>`).join("")}
@@ -205,22 +263,23 @@
           <td class="muted">${esc(b.createdAt)}</td>
           <td>
             <div class="actions">
-              <button class="btn-green" onclick="updateRow(${b.rowNumber})">Хадгалах</button>
-              <button class="btn-red" onclick="deleteRow(${b.rowNumber})">Устгах</button>
+              <button class="btn-green" onclick="updateRow(${idx})">Хадгалах</button>
+              <button class="btn-red" onclick="deleteRow(${idx})">Устгах</button>
             </div>
           </td>
         </tr>
       `).join("");
     }
 
-    async function updateRow(rowNumber) {
-      const tr = tbody.querySelector(`tr[data-row="${rowNumber}"]`);
+    async function updateRow(idx) {
+      const tr = tbody.querySelector(`tr[data-key="${idx}"]`);
       if (!tr) return;
 
       const payload = {
         action: "update",
         pass: adminPass,
-        rowNumber,
+        id: tr.dataset.id,
+        rowNumber: Number(tr.dataset.row),
         name: tr.querySelector(".f-name").value.trim(),
         phone: tr.querySelector(".f-phone").value.trim(),
         service: tr.querySelector(".f-service").value,
@@ -239,13 +298,16 @@
       await loadList(false);
     }
 
-    async function deleteRow(rowNumber) {
+    async function deleteRow(idx) {
+      const tr = tbody.querySelector(`tr[data-key="${idx}"]`);
+      if (!tr) return;
       if (!confirm("Энэ захиалгыг устгах уу?")) return;
 
       const res = await sendPost({
         action: "delete",
         pass: adminPass,
-        rowNumber
+        id: tr.dataset.id,
+        rowNumber: Number(tr.dataset.row)
       });
 
       if (!res.success) {
