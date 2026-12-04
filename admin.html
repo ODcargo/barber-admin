@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BARBER STUDIO — Admin</title>
+  <style>
+    * { box-sizing: border-box; font-family: Arial, sans-serif; }
+    body { margin: 0; background: #0f172a; color: #f8fafc; padding: 24px; }
+    .box { max-width: 380px; margin: 80px auto; background: #1e293b; padding: 24px; border-radius: 10px; }
+    .panel { max-width: 1150px; margin: 0 auto; background: #1e293b; padding: 24px; border-radius: 10px; display: none; }
+    h1, h2 { margin-top: 0; }
+    input, select, button { padding: 8px 10px; border-radius: 6px; border: 1px solid #475569; font-size: 14px; }
+    input, select { background: #0f172a; color: #f8fafc; }
+    button { cursor: pointer; background: #f59e0b; color: #0f172a; font-weight: bold; border: none; }
+    button:hover { opacity: 0.92; }
+    .btn-gray { background: #334155; color: #f8fafc; }
+    .btn-green { background: #16a34a; color: #fff; }
+    .btn-red { background: #dc2626; color: #fff; }
+    .top-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; }
+    .filters { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
+    .msg { margin-bottom: 14px; padding: 10px 12px; border-radius: 6px; display: none; font-size: 14px; }
+    .msg.ok { display: block; background: #14532d; color: #dcfce7; }
+    .msg.err { display: block; background: #7f1d1d; color: #fee2e2; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; min-width: 880px; }
+    th, td { border-bottom: 1px solid #334155; padding: 8px; text-align: left; font-size: 13px; }
+    th { background: #0f172a; }
+    .actions { display: flex; gap: 6px; }
+    .muted { color: #94a3b8; font-size: 13px; }
+  </style>
+</head>
+<body>
+
+  <div id="loginBox" class="box">
+    <h2>BARBER STUDIO</h2>
+    <p class="muted">Захиалга удирдах хэсэг</p>
+    <input id="passInput" type="password" placeholder="Админ нууц үг" style="width:100%; margin-bottom:12px;" />
+    <button id="loginBtn" style="width:100%;">Нэвтрэх</button>
+    <div id="loginMsg" class="msg err" style="margin-top:12px;"></div>
+  </div>
+
+  <div id="panelBox" class="panel">
+    <div class="top-bar">
+      <div>
+        <h1>Захиалгын жагсаалт</h1>
+        <div id="countText" class="muted"></div>
+      </div>
+      <div class="actions">
+        <button id="refreshBtn" class="btn-gray">Шинэчлэх</button>
+        <button id="logoutBtn" class="btn-red">Гарах</button>
+      </div>
+    </div>
+
+    <div class="filters">
+      <input id="searchInput" type="text" placeholder="Нэр эсвэл утсаар хайх..." />
+      <input id="dateInput" type="date" />
+      <select id="statusInput">
+        <option value="">Бүх төлөв</option>
+        <option value="Баталгаажсан">Баталгаажсан</option>
+        <option value="Дууссан">Дууссан</option>
+        <option value="Цуцалсан">Цуцалсан</option>
+      </select>
+    </div>
+
+    <div id="panelMsg" class="msg"></div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Нэр</th>
+            <th>Утас</th>
+            <th>Үйлчилгээ</th>
+            <th>Өдөр</th>
+            <th>Цаг</th>
+            <th>Төлөв</th>
+            <th>Бүртгэсэн</th>
+            <th>Үйлдэл</th>
+          </tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    const SCRIPT_URL = "YOUR_APPS_SCRIPT_WEB_APP_URL";
+    const SERVICES = ["Үс засалт", "Үс + сахал", "Сахал засалт"];
+    const STATUSES = ["Баталгаажсан", "Дууссан", "Цуцалсан"];
+    const TIMES = ["09:00", "10:00", "11:00", "12:00", "13:00", "14:00", "15:00", "16:00", "17:00", "18:00"];
+
+    let adminPass = "";
+    let bookings = [];
+
+    const loginBox = document.getElementById("loginBox");
+    const panelBox = document.getElementById("panelBox");
+    const passInput = document.getElementById("passInput");
+    const loginBtn = document.getElementById("loginBtn");
+    const loginMsg = document.getElementById("loginMsg");
+    const panelMsg = document.getElementById("panelMsg");
+    const tbody = document.getElementById("tbody");
+    const countText = document.getElementById("countText");
+    const searchInput = document.getElementById("searchInput");
+    const dateInput = document.getElementById("dateInput");
+    const statusInput = document.getElementById("statusInput");
+
+    loginBtn.onclick = async () => {
+      adminPass = passInput.value.trim();
+      if (!adminPass) return;
+      loginMsg.className = "msg";
+
+      const res = await sendPost({ action: "list", pass: adminPass });
+      if (!res.success) {
+        loginMsg.textContent = res.message || "Нэвтрэхэд алдаа гарлаа.";
+        loginMsg.className = "msg err";
+        return;
+      }
+
+      bookings = res.bookings || [];
+      loginBox.style.display = "none";
+      panelBox.style.display = "block";
+      renderRows();
+    };
+
+    document.getElementById("logoutBtn").onclick = () => {
+      adminPass = "";
+      bookings = [];
+      passInput.value = "";
+      panelBox.style.display = "none";
+      loginBox.style.display = "block";
+    };
+
+    document.getElementById("refreshBtn").onclick = () => loadList(true);
+    searchInput.oninput = renderRows;
+    dateInput.onchange = renderRows;
+    statusInput.onchange = renderRows;
+
+    async function loadList(showOk) {
+      const res = await sendPost({ action: "list", pass: adminPass });
+      if (!res.success) {
+        showMsg(res.message || "Уншихад алдаа гарлаа.", true);
+        return;
+      }
+      bookings = res.bookings || [];
+      renderRows();
+      if (showOk) showMsg("Жагсаалт шинэчлэгдлээ.", false);
+    }
+
+    function renderRows() {
+      const q = searchInput.value.trim().toLowerCase();
+      const d = dateInput.value;
+      const st = statusInput.value;
+
+      const list = bookings.filter(item => {
+        const matchText = !q ||
+          String(item.name).toLowerCase().includes(q) ||
+          String(item.phone).toLowerCase().includes(q);
+        const matchDate = !d || item.date === d;
+        const matchStatus = !st || item.status === st;
+        return matchText && matchDate && matchStatus;
+      });
+
+      countText.textContent = `Нийт захиалга: ${bookings.length} | Шүүсэн: ${list.length}`;
+
+      if (list.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding:20px; color:#94a3b8;">Захиалга олдсонгүй.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = list.map(b => `
+        <tr data-row="${b.rowNumber}">
+          <td><input type="text" class="f-name" value="${esc(b.name)}" style="width:130px;" /></td>
+          <td><input type="text" class="f-phone" value="${esc(b.phone)}" style="width:105px;" /></td>
+          <td>
+            <select class="f-service">
+              ${SERVICES.map(s => `<option value="${s}" ${s === b.service ? "selected" : ""}>${s}</option>`).join("")}
+            </select>
+          </td>
+          <td><input type="date" class="f-date" value="${esc(b.date)}" /></td>
+          <td>
+            <select class="f-time">
+              ${TIMES.map(t => `<option value="${t}" ${t === b.time ? "selected" : ""}>${t}</option>`).join("")}
+            </select>
+          </td>
+          <td>
+            <select class="f-status">
+              ${STATUSES.map(s => `<option value="${s}" ${s === b.status ? "selected" : ""}>${s}</option>`).join("")}
+            </select>
+          </td>
+          <td class="muted">${esc(b.createdAt)}</td>
+          <td>
+            <div class="actions">
+              <button class="btn-green" onclick="updateRow(${b.rowNumber})">Хадгалах</button>
+              <button class="btn-red" onclick="deleteRow(${b.rowNumber})">Устгах</button>
+            </div>
+          </td>
+        </tr>
+      `).join("");
+    }
+
+    async function updateRow(rowNumber) {
+      const tr = tbody.querySelector(`tr[data-row="${rowNumber}"]`);
+      if (!tr) return;
+
+      const payload = {
+        action: "update",
+        pass: adminPass,
+        rowNumber,
+        name: tr.querySelector(".f-name").value.trim(),
+        phone: tr.querySelector(".f-phone").value.trim(),
+        service: tr.querySelector(".f-service").value,
+        date: tr.querySelector(".f-date").value,
+        time: tr.querySelector(".f-time").value,
+        status: tr.querySelector(".f-status").value
+      };
+
+      const res = await sendPost(payload);
+      if (!res.success) {
+        showMsg(res.message || "Засахад алдаа гарлаа.", true);
+        return;
+      }
+
+      showMsg(res.message || "Хадгалагдлаа.", false);
+      await loadList(false);
+    }
+
+    async function deleteRow(rowNumber) {
+      if (!confirm("Энэ захиалгыг устгах уу?")) return;
+
+      const res = await sendPost({
+        action: "delete",
+        pass: adminPass,
+        rowNumber
+      });
+
+      if (!res.success) {
+        showMsg(res.message || "Устгахад алдаа гарлаа.", true);
+        return;
+      }
+
+      showMsg(res.message || "Устгагдлаа.", false);
+      await loadList(false);
+    }
+
+    async function sendPost(body) {
+      const r = await fetch(SCRIPT_URL, {
+        method: "POST",
+        body: JSON.stringify(body)
+      });
+      return r.json();
+    }
+
+    function showMsg(text, isErr) {
+      panelMsg.textContent = text;
+      panelMsg.className = isErr ? "msg err" : "msg ok";
+    }
+
+    function esc(v) {
+      return String(v ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/"/g, "&quot;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+    }
+  </script>
+</body>
+</html>
