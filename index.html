@@ -161,7 +161,7 @@
   </div>
 
   <script>
-    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwb7yPqqp0anUl3-9Vtxgut3VcDNoaBAdFr792gEfpgljCZnck0n1Cz7bmuacrTdW21/exec";
+    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzMDj2I2FnXoFspBzXh5yQ5CGr8OUrX7vU6_HCak1Bqsvm7Nod8IG9CB7HQ7kGoH1pw/exec";
     const SERVICES = ["Үс засалт", "Үс + сахал", "Сахал засалт"];
     const STATUSES = ["Баталгаажсан", "Дууссан", "Цуцалсан"];
     const TIMES = ["09:00", "10:00", "11:00", "12:00", "13:00", "14:00", "15:00", "16:00", "17:00", "18:00"];
@@ -195,7 +195,6 @@
     function codeToImageSrc(code) {
       let clean = String(code || "").trim();
       if (!clean) return "";
-
       if (clean.startsWith("data:image/")) {
         const commaIdx = clean.indexOf(",");
         if (commaIdx !== -1) {
@@ -205,7 +204,6 @@
         }
         return "";
       }
-
       clean = clean.replace(/\s+/g, "");
       if (clean.length < 20) return "";
       return `data:image/jpeg;base64,${clean}`;
