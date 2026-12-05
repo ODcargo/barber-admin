@@ -195,24 +195,26 @@
     function codeToImageSrc(code) {
       let clean = String(code || "").trim();
       if (!clean) return "";
+
       if (clean.startsWith("data:image/")) {
         const commaIdx = clean.indexOf(",");
         if (commaIdx !== -1) {
           const prefix = clean.slice(0, commaIdx + 1);
           const payload = clean.slice(commaIdx + 1).replace(/\s+/g, "");
-          return payload ? prefix + payload : "";
+          return payload.length >= 20 ? prefix + payload : "";
         }
         return "";
       }
+
       clean = clean.replace(/\s+/g, "");
-      if (clean.length < 40) return "";
+      if (clean.length < 20) return "";
       return `data:image/jpeg;base64,${clean}`;
     }
 
     function handleBrokenImg(imgEl) {
       const wrap = imgEl.parentElement;
       if (wrap) {
-        wrap.innerHTML = `<span class="muted">Зураг гэмтсэн</span>`;
+        wrap.innerHTML = `<span class="muted">Зураг танигдсангүй</span>`;
       }
     }
 
