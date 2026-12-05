@@ -32,19 +32,20 @@
     th, td { border-bottom: 1px solid #334155; padding: 8px; text-align: left; font-size: 13px; vertical-align: middle; }
     th { background: #0f172a; }
     .face-thumb {
-      width: 48px;
-      height: 48px;
+      width: 52px;
+      height: 52px;
       object-fit: cover;
       border-radius: 8px;
       border: 1px solid #475569;
       cursor: pointer;
       display: block;
+      background: #0f172a;
     }
     .face-thumb:hover { border-color: #f59e0b; }
     .actions { display: flex; gap: 6px; }
     .phone-link { color: #f59e0b; text-decoration: none; font-size: 12px; margin-left: 4px; }
     .phone-link:hover { text-decoration: underline; }
-    .muted { color: #94a3b8; font-size: 13px; }
+    .muted { color: #94a3b8; font-size: 12px; }
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -151,7 +152,7 @@
     </div>
   </div>
 
-  <div id="faceModal" class="modal-backdrop" onclick="closeFaceModal(event)">
+  <div id="faceModal" class="modal-backdrop" onclick="closeFaceModal()">
     <div class="modal-card" onclick="event.stopPropagation()">
       <img id="modalImg" alt="Царайны зураг" />
       <div id="modalName" style="font-weight:bold; margin-bottom:12px;"></div>
@@ -160,7 +161,7 @@
   </div>
 
   <script>
-    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbx5xQmxXzMBWwoUhXrvDoejbw8VpKORVYuOISmvXSLZJRSg9Y-yF7Dhwp830AjR3M_W/exec";
+    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwb7yPqqp0anUl3-9Vtxgut3VcDNoaBAdFr792gEfpgljCZnck0n1Cz7bmuacrTdW21/exec";
     const SERVICES = ["Үс засалт", "Үс + сахал", "Сахал засалт"];
     const STATUSES = ["Баталгаажсан", "Дууссан", "Цуцалсан"];
     const TIMES = ["09:00", "10:00", "11:00", "12:00", "13:00", "14:00", "15:00", "16:00", "17:00", "18:00"];
@@ -192,15 +193,36 @@
     }
 
     function codeToImageSrc(code) {
-      const clean = String(code || "").trim().replace(/\s+/g, "");
+      let clean = String(code || "").trim();
       if (!clean) return "";
-      if (clean.startsWith("data:image/")) return clean;
+      if (clean.startsWith("data:image/")) {
+        const commaIdx = clean.indexOf(",");
+        if (commaIdx !== -1) {
+          const prefix = clean.slice(0, commaIdx + 1);
+          const payload = clean.slice(commaIdx + 1).replace(/\s+/g, "");
+          return payload ? prefix + payload : "";
+        }
+        return "";
+      }
+      clean = clean.replace(/\s+/g, "");
+      if (clean.length < 40) return "";
       return `data:image/jpeg;base64,${clean}`;
     }
 
-    function openFaceModal(src, label) {
+    function handleBrokenImg(imgEl) {
+      const wrap = imgEl.parentElement;
+      if (wrap) {
+        wrap.innerHTML = `<span class="muted">Зураг гэмтсэн</span>`;
+      }
+    }
+
+    function openFaceModal(idx) {
+      const b = bookings[idx];
+      if (!b) return;
+      const src = codeToImageSrc(b.faceImage);
+      if (!src) return;
       modalImg.src = src;
-      modalName.textContent = label || "Баталгаажсан царай";
+      modalName.textContent = `${b.name} · ${b.date} ${b.time}`;
       faceModal.classList.add("open");
     }
 
@@ -303,14 +325,15 @@
         return;
       }
 
-      tbody.innerHTML = list.map((b, idx) => {
+      tbody.innerHTML = list.map((b) => {
+        const realIdx = bookings.indexOf(b);
         const imgSrc = codeToImageSrc(b.faceImage);
         const faceCell = imgSrc
-          ? `<img class="face-thumb" src="${esc(imgSrc)}" alt="Царай" onclick="openFaceModal('${esc(imgSrc)}', '${esc(b.name)} · ${esc(b.date)} ${esc(b.time)}')" />`
+          ? `<img class="face-thumb" src="${esc(imgSrc)}" alt="Царай" onclick="openFaceModal(${realIdx})" onerror="handleBrokenImg(this)" />`
           : `<span class="muted">Кодгүй</span>`;
 
         return `
-          <tr data-key="${idx}" data-id="${esc(b.id)}" data-row="${b.rowNumber}">
+          <tr data-key="${realIdx}" data-id="${esc(b.id)}" data-row="${b.rowNumber}">
             <td>${faceCell}</td>
             <td><input type="text" class="f-name" value="${esc(b.name)}" style="width:125px;" /></td>
             <td>
@@ -338,8 +361,8 @@
             <td class="muted">${esc(b.createdAt)}</td>
             <td>
               <div class="actions">
-                <button class="btn-green" onclick="updateRow(${idx})">Хадгалах</button>
-                <button class="btn-red" onclick="deleteRow(${idx})">Устгах</button>
+                <button class="btn-green" onclick="updateRow(${realIdx})">Хадгалах</button>
+                <button class="btn-red" onclick="deleteRow(${realIdx})">Устгах</button>
               </div>
             </td>
           </tr>
